@@ -705,7 +705,7 @@ const PRESETS=[
  {id:'shiro',eyes:'ring',n:'Shinobi Shiro',style:'suit',outfit:'ninja',weave:'cloth',face:'knit',shell:'#dedbd4',soft:'#dedbd4',accent:'#1d1e21',hand:'#cfccc5',foot:'#dedbd4',visor:'#0a0a0b',rim:'#dedbd4',ear:'#dedbd4',glow:'#bfe6ff',bg:'studio'},
  {id:'graphite',eyes:'led',n:'Graphite volt',style:'hard',weave:'perf',face:'plate',shell:'#3a3c41',soft:'#18191b',accent:'#c6f032',hand:'#2c2e33',foot:'#c6f032',visor:'#0b0c0d',rim:'#c6f032',ear:'#18191b',glow:'#c6f032',bg:'void'}
 ];
-const F=Object.assign({livery:'hito.',preset:'onyx',motor:'#30343a',metal:'#b2b7bd',wire:'#ff7a2e',cell:'#2f6fc4',pcb:'#173b2b',mode:'steady',glowI:1,active:'shell',zones:{face:true,ears:true,rim:false,seams:true,spine:true,logo:false}},PRESETS.find(p=>p.id==='onyx'));
+const F=Object.assign({livery:'hito.',preset:'onyx',motor:'#30343a',metal:'#b2b7bd',wire:'#ff7a2e',cell:'#2f6fc4',pcb:'#173b2b',mode:'steady',glowI:1,active:'shell',zones:{face:true,ears:true,rim:false,seams:true,spine:true,logo:true},logoC:'#7cc4ff'},PRESETS.find(p=>p.id==='onyx'));
 const state={power:true,bootT:0,sel:null,xray:false,blue:false,pins:false,spin:false,pose:'idle',explode:0,tab:'part',bg:'studio'};
 
 /* =====================================================================
@@ -782,15 +782,18 @@ function drawLivery(){
   const g=livCanvas.getContext('2d'),gg=livGCanvas.getContext('2d');g.clearRect(0,0,1024,330);gg.clearRect(0,0,1024,330);
   const c=new THREE.Color(F.shell);const lum=c.r*.3+c.g*.59+c.b*.11;const lit=F.zones&&F.zones.logo;
   const big=F.style==='suit';
-  const txt=(F.livery||'').split('').join(String.fromCharCode(8202));
+  const raw=F.livery||'',dot=raw.endsWith('.'),word=dot?raw.slice(0,-1):raw;
+  const txt=word.split('').join(String.fromCharCode(8202));
+  const drawLogo=(x,y)=>{x.textAlign='left';const fs=parseFloat(x.font.match(/(\d+)px/)[1]);const ww=x.measureText(txt).width,dw=dot?x.measureText('.').width:0,kern=dot?-fs*0.035:0;
+    const x0=512-(ww+kern+dw)/2;x.fillText(txt,x0,y);if(dot)x.fillText('.',x0+ww+kern,y);x.textAlign='center';};
   for(const [x,glow] of [[g,false],[gg,true]]){
     x.textAlign='center';x.textBaseline='middle';
-    x.fillStyle=glow?'#ffffff':lit?('#'+new THREE.Color(F.glow).lerp(new THREE.Color(lum>0.5?'#2a6f96':'#ffffff'),lum>0.5?0.62:0.2).getHexString()):(lum>0.5?'rgba(20,22,26,.78)':'rgba(240,242,245,.85)');
+    x.fillStyle=glow?'#ffffff':lit?('#'+new THREE.Color(F.logoC||F.glow).lerp(new THREE.Color('#000000'),lum>0.5?0.18:0).getHexString()):(lum>0.5?'rgba(20,22,26,.78)':'rgba(240,242,245,.85)');
     if(glow&&!lit)continue;
-    if(glow){x.shadowColor='#ffffff';x.shadowBlur=26;}
-    x.font=`500 ${big?230:190}px Geist, sans-serif`;x.fillText(txt,512,big?150:140);
+    x.font=`500 ${big?230:190}px Geist, sans-serif`;
+    if(glow){x.shadowColor='#ffffff';x.shadowBlur=38;x.globalAlpha=0.55;drawLogo(x,big?150:140);x.shadowBlur=14;x.globalAlpha=0.5;drawLogo(x,big?150:140);x.globalAlpha=1;x.shadowBlur=0;}
+    else drawLogo(x,big?150:140);
     x.shadowBlur=0;
-    if(!big){x.font='500 40px "Geist Mono", monospace';x.globalAlpha=.55;x.fillText('H-01',512,290);x.globalAlpha=1;}
   }
   livTex.needsUpdate=true;livGTex.needsUpdate=true;
 }
@@ -860,6 +863,9 @@ const chest=joint(waist,[0,0.04,0],'chest');
 const prof=[[0.0,0],[0.125,0.0],[0.14,0.04],[0.16,0.11],[0.175,0.19],[0.18,0.25],[0.168,0.3],[0.13,0.34],[0.06,0.365],[0.0,0.37]].map(p=>new THREE.Vector2(p[0],p[1]));
 const torso=add(chest,new THREE.LatheGeometry(prof,72),'shell','shell',[0,0,0],0,[1,1,0.64],[0,0,0.17]);
 add(chest,cyl(1,1,0.042,64,true,-0.36,0.72),'livery','shell',[0,0.205,0],0,[0.1775,1,0.1138],[0,0,0.17]);
+// additive halo over the chest logo so it reads as light, not print
+const logoHalo=new THREE.Mesh(cyl(1,1,0.042,64,true,-0.36,0.72),new THREE.MeshBasicMaterial({map:livGTex,transparent:true,depthWrite:false,blending:THREE.NormalBlending,toneMapped:false,side:THREE.DoubleSide,opacity:0}));
+logoHalo.position.set(0,0.205,0);logoHalo.scale.set(0.1782,1,0.1145);logoHalo.renderOrder=3;chest.add(logoHalo);
 add(chest,torus(0.056,0.007),'glow','shell',[0,0.352,0],[Math.PI/2,0,0],null,[0,0,0.17],'seams');
 add(chest,new THREE.TorusGeometry(1,0.0045,6,96),'glow','shell',[0,0.118,0],[Math.PI/2,0,0],[0.1635,0.1048,1],[0,0,0.17],'seams');
 add(chest,cap(0.0042,0.11),'glow','shell',[0,0.205,-0.111],0,null,[0,0,-0.16],'spine');
@@ -1140,7 +1146,7 @@ function updateGlow(t){
     else{m.color.copy(OFFC).lerp(base,Math.min(1,k));m.emissive.copy(base);m.emissiveIntensity=k*1.8;}
   }
   {let k=0;if(state.power&&F.zones.logo){k=THREE.MathUtils.clamp((bt-ZDELAY.logo)/0.5,0,1);k=k*(bt<ZDELAY.logo+0.5?1:mf)*F.glowI;}
-   LIVS=LIVS||allMeshes.filter(o=>o.material.userData.role==='livery');const sc=new THREE.Color(F.shell),lu=sc.r*.3+sc.g*.59+sc.b*.11;for(const o of LIVS){const m=o.material;m.emissive.copy(GC);m.emissiveIntensity=k*(lu>0.45?0.5:1.6);}}
+   LIVS=LIVS||allMeshes.filter(o=>o.material.userData.role==='livery');const sc=new THREE.Color(F.shell),lu=sc.r*.3+sc.g*.59+sc.b*.11;logoHalo.material.color.set(F.logoC||F.glow);logoHalo.material.opacity=k*(lu>0.45?0.45:0.85);logoHalo.visible=k>0.01&&!state.xray&&!(chest.userData.hid);for(const o of LIVS){const m=o.material;m.emissive.set(F.logoC||F.glow);m.emissiveIntensity=k*(lu>0.45?0.25:0.7);}}
   const lf=state.power?mf*F.glowI:0;
   for(const o of L.meshes){const m=o.material;if(m.userData.role==='glow'){m.emissive.set(F.glow);m.emissiveIntensity=lf*1.8;m.color.copy(OFFC).lerp(GC,Math.min(1,lf));}}
   ringMat.color.copy(state.power?GC:OFFC);
@@ -1378,6 +1384,7 @@ function partHTML(){
     <div class="sec nav2"><button data-nav="${(i+D.length-1)%D.length}">← ${D[(i+D.length-1)%D.length].name}</button><button data-nav="${(i+1)%D.length}">${D[(i+1)%D.length].name} →</button></div>`;
 }
 const SW=['#ffffff','#f1f0ec','#e6e1d7','#cbbda3','#c9ccd1','#8f949b','#4a4d53','#232427','#050505','#ff5a1f','#d7432f','#e8b04a','#c6f032','#2fbf7f','#2b6be6','#59a8ff','#8b6cff','#e9559f','#b87333','#5b4636','#0f3b2e','#1f2a44','#7a1f2b','#d9f3ff'];
+const LOGOSW=['#cdeefe','#7cc4ff','#2f7bff','#4fe3ff','#5b6cff','#a98bff','#ff4fa3','#ff5a48','#ffb36b','#7dffb0'];
 const CROWS=[['shell','Shell / body'],['soft','Fabric & joints'],['hand','Hands'],['foot','Feet'],['accent','Trim & unlit seams'],['visor','Face mask'],['rim','Face outline'],['ear','Ear panels'],['glow','Light colour']];
 const IROWS=[['motor','Motor housings'],['metal','Metal & frame'],['wire','Wiring & tendons'],['cell','Battery cells'],['pcb','Circuit boards']];
 const FACES=[['glass','Glass mask','Full glass, two lens eyes'],['bar','Visor + light bar','Half visor, intent light'],['plate','Face plate','Satin plate, outline, eyes'],['knit','Fabric face','Knit head, lens eyes']];
@@ -1400,7 +1407,11 @@ function finishHTML(){
    <div class="rowx" style="border:0"><span class="nm">Behaviour</span><div style="width:230px">${seg([['steady','Steady'],['breathe','Breathe'],['pulse','Pulse']],F.mode,'data-md')}</div></div>
    <div class="slider"><span class="note" style="width:70px">Brightness</span><input type="range" min="0.2" max="2.5" step="0.05" value="${F.glowI}" data-gi></div>
    <div class="chips2">${ZONES.map(([k,n])=>`<button data-zone="${k}" class="${F.zones[k]?'on':''}"><i></i>${n}</button>`).join('')}</div>
-   <p class="note" style="margin-top:8px">Turning power on runs a boot sequence: face first, then ears, outline, seams and spine.</p></div>
+   <p class="note" style="margin-top:8px">Turning power on runs a boot sequence: face first, then ears, outline, seams and spine.</p>
+   <h4 style="margin-top:16px">Chest logo glow</h4>
+   <div class="rowx" style="border:0"><span class="nm">Glow</span><div style="width:170px">${seg([['on','On'],['off','Off']],F.zones.logo?'on':'off','data-lg')}</div></div>
+   <div class="swatches" style="margin-top:8px">${LOGOSW.map(c=>`<button data-lgc="${c}" style="background:${c}${F.logoC===c?';outline:2px solid var(--accent);outline-offset:2px':''}" title="${c}"></button>`).join('')}</div>
+   <div class="color" style="margin-top:8px"><label>Any colour</label><code>${F.logoC}</code><input type="color" id="logoPick" value="${F.logoC}"></div></div>
   <div class="grpT" id="g-colours"><span>05</span>Colours</div><div class="sec"><p class="note">Applying to <b id="actName" style="color:var(--ink)">${LBL[F.active]}</b>. Pick a row, then tap a swatch, or use the picker for any shade.</p>
    <div class="swatches">${SW.map(c=>`<button data-sw="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>
    ${CROWS.map(row).join('')}</div>
@@ -1468,7 +1479,7 @@ body.addEventListener('click',e=>{
   if(e.target.closest('[data-closelab]')){closeLab();return;}
   const sb=e.target.closest('[data-sub]');if(sb){selectSub(+sb.dataset.sub);return;}
   const g=e.target.closest('[data-go]');if(g){state.tab='part';renderTabs();select(g.dataset.go,true,true);return;}
-  const p=e.target.closest('[data-pre]');if(p){const pr=PRESETS.find(x=>x.id===p.dataset.pre);Object.assign(F,pr,{preset:pr.id,outfit:pr.outfit||'plain'});F.zones.logo=pr.style==='suit';if(!state.bgKeep)state.bg=pr.bg;applyBg();drawLivery();applyLook();rerender();return;}
+  const p=e.target.closest('[data-pre]');if(p){const pr=PRESETS.find(x=>x.id===p.dataset.pre);Object.assign(F,pr,{preset:pr.id,outfit:pr.outfit||'plain'});if(!state.bgKeep)state.bg=pr.bg;applyBg();drawLivery();applyLook();rerender();return;}
   const st=e.target.closest('[data-st]');if(st){F.style=st.dataset.st;F.preset='';if(F.style==='suit')F.zones.logo=true;drawLivery();applyLook();rerender();return;}
   const wv=e.target.closest('[data-wv]');if(wv){F.weave=wv.dataset.wv;F.preset='';applyLook();rerender();return;}
   const ey=e.target.closest('[data-eyes]');if(ey){F.eyes=ey.dataset.eyes;F.preset='';applyLook();rerender();return;}
@@ -1478,6 +1489,8 @@ body.addEventListener('click',e=>{
   const zn=e.target.closest('[data-zone]');if(zn){const z=zn.dataset.zone;F.zones[z]=!F.zones[z];if(z==='logo')drawLivery();if(F.zones[z])state.bootT=clock.elapsedTime-(ZDELAY[z]||0);zn.classList.toggle('on',F.zones[z]);return;}
   const b=e.target.closest('[data-bg]');if(b){state.bg=b.dataset.bg;state.bgKeep=true;applyBg();applyLook();rerender();return;}
   const of=e.target.closest('[data-outfit]');if(of){F.outfit=of.dataset.outfit;F.preset='';applyLook();rerender();return;}
+  const lg=e.target.closest('[data-lg]');if(lg){F.zones.logo=lg.dataset.lg==='on';drawLivery();rerender();return;}
+  const lgc=e.target.closest('[data-lgc]');if(lgc){F.logoC=lgc.dataset.lgc;F.zones.logo=true;drawLivery();rerender();return;}
   const ti=e.target.closest('[data-tint]');if(ti){F.tint=ti.dataset.tint;applyLook();rerender();return;}
   const bc=e.target.closest('[data-bgc]');if(bc){state.bg='custom';state.bgColor=bc.dataset.bgc;state.bgKeep=true;applyBg();applyLook();rerender();return;}
   const bk=e.target.closest('[data-bgk]');if(bk){state.bgKeep=bk.dataset.bgk==='keep';rerender();return;}
@@ -1491,6 +1504,7 @@ body.addEventListener('input',e=>{
   if(e.target.dataset.c){F.active=e.target.dataset.c;body.querySelectorAll('.color').forEach(x=>x.classList.toggle('act',x.dataset.act===F.active));const an=$('actName');if(an)an.textContent=LBL[F.active];setColor(e.target.dataset.c,e.target.value);}
   if(e.target.hasAttribute('data-gi'))F.glowI=+e.target.value;
   if(e.target.id==='livery'){F.livery=e.target.value;drawLivery();}
+  if(e.target.id==='logoPick'){F.logoC=e.target.value;F.zones.logo=true;drawLivery();}
   if(e.target.id==='bgPick'){state.bg='custom';state.bgColor=e.target.value;state.bgKeep=true;applyBg();applyLook();}
 });
 
